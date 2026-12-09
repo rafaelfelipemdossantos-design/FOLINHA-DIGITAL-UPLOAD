@@ -2105,10 +2105,10 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
 
     async function mopPrepararWorker() {
         if (mopWorker) return mopWorker;
-        if (!window.Tesseract) await carregarScript('vendor/tesseract.min.js');
-        const base = new URL('vendor', location.href).href;
+        const base = new URL('.', location.href).href;
+        if (!window.Tesseract) await carregarScript(base + 'tesseract.min.js');
         mopWorker = await Tesseract.createWorker('por', 1, {
-            workerPath: base + '/worker.min.js', corePath: base, langPath: base + '/lang',
+            workerPath: base + 'worker.min.js', corePath: base, langPath: base,
             logger: m => { if (mopLogger) mopLogger(m); }
         });
         return mopWorker;
