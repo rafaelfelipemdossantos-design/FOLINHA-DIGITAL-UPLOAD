@@ -1973,6 +1973,8 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
         const g = mopLinhas(words);
         const H = g.H, linhas = g.linhas;
         const W = larg || Math.max.apply(null, words.map(w => w.x1));
+        const cabecalhoGondola = words.filter(w => mopSim(w.t, 'gondola') >= 0.62).sort((a, b) => a.y0 - b.y0)[0];
+        const limiteCheckoutX = cabecalhoGondola ? cabecalhoGondola.x0 : null;
 
         // --- Cadastro: rótulo à esquerda, valor no bloco seguinte da mesma linha ---
         linhas.forEach(L => {
@@ -2005,6 +2007,7 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
             for (let k = 0; k < ws.length; k++) {
                 if (mopSim(ws[k].t, 'penetracao') < 0.62) continue;
                 for (let j = k - 1; j >= Math.max(0, k - 3); j--) {
+                    if (limiteCheckoutX != null && ws[j].x0 >= limiteCheckoutX) continue;
                     const v = mopPct(ws[j].t);
                     if (v != null) {
                         let ini = j;
@@ -2022,16 +2025,17 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
             for (let i = 0; i < linhas.length; i++) {
                 const ws = linhas[i].ws;
                 if (!ws.some(w => mopSim(w.t, 'penetracao') >= 0.62)) continue;
-                const valores = mopPercentuais(ws);
+                const wsCheckout = limiteCheckoutX == null ? ws : ws.filter(w => w.x0 < limiteCheckoutX);
+                const valores = mopPercentuais(wsCheckout);
                 const texto = ws.map(w => w.t).join(' ');
                 const criterio = valores.length > 1 || /maior\s+ou\s+igual|\b(?:pts?|pontos?)\b/i.test(texto);
                 if (!criterio || !valores.length) continue;
                 const v = Math.max.apply(null, valores);
-                const ref = ws.find(w => mopPct(w.t) === v);
-                const xs = ws.map(w => w.x0), xe = ws.map(w => w.x1);
+                const ref = wsCheckout.find(w => mopPct(w.t) === v);
+                const xs = wsCheckout.map(w => w.x0), xe = wsCheckout.map(w => w.x1);
                 obj = {
                     v: v,
-                    c: ref ? ref.c : Math.max.apply(null, ws.map(w => Number(w.c) || 0)),
+                    c: ref ? ref.c : Math.max.apply(null, wsCheckout.map(w => Number(w.c) || 0)),
                     x0: Math.min.apply(null, xs), x1: Math.max.apply(null, xe),
                     yc: linhas[i].yc, idx: i
                 };
