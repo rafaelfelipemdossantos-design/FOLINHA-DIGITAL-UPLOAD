@@ -38,6 +38,17 @@ const words = [
 const rangeResult = mopInterpretar(words, 1600).objPenetracao;
 assert.equal(rangeResult?.v, 60, `Esperado 60% no checkout; recebido ${JSON.stringify(rangeResult)}`);
 
+// Caixas aproximadas do OCR no MOP real: o título Gôndola não foi reconhecido,
+// e os 85% de Gillette Feminina ficaram alinhados com a linha de Penetração.
+const realMopWords = [
+  word('Gillette', 1115, 229), word('Masculina', 1170, 229), word('85%', 1342, 229),
+  word('Gillette', 1115, 252), word('Feminina', 1170, 253), word('85%', 1342, 252),
+  word('Penetração', 740, 257), word('CKO:', 836, 258), word('maior', 881, 257),
+  word('ou', 933, 261), word('igual', 959, 257), word('60%', 1002, 258), word('8pts', 1053, 258),
+];
+const realMopResult = mopInterpretar(realMopWords, 1600).objPenetracao;
+assert.equal(realMopResult?.v, 60, `No MOP real, esperado 60% no checkout; recebido ${JSON.stringify(realMopResult)}`);
+
 // O caminho de leitura direta da meta também deve continuar funcionando.
 const directResult = mopInterpretar([
   word('Checkout', 800, 30),
@@ -49,4 +60,4 @@ const directResult = mopInterpretar([
 ], 1600).objPenetracao;
 assert.equal(directResult?.v, 50, `Esperado 50% na leitura direta; recebido ${JSON.stringify(directResult)}`);
 
-console.log('OK: parser escolhe 60% do checkout e ignora 85% da gôndola; meta direta preservada.');
+console.log('OK: casos sintético e real escolhem 60% do checkout; meta direta preservada.');
