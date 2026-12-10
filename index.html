@@ -1923,6 +1923,17 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
         const v = Number(m[1].replace(/[Oo]/g, '0').replace(/[Il]/g, '1').replace(',', '.'));
         return isNaN(v) ? null : v;
     }
+    function mopPercentuais(ws) {
+        const texto = (ws || []).map(w => String(w.t || '')).join(' ');
+        const re = /([0-9OoIl]{1,3}(?:[.,][0-9])?)\s*%/g;
+        const valores = [];
+        let m;
+        while ((m = re.exec(texto))) {
+            const v = Number(m[1].replace(/[Oo]/g, '0').replace(/[Il]/g, '1').replace(',', '.'));
+            if (!isNaN(v) && v >= 0 && v <= 100) valores.push(v);
+        }
+        return valores;
+    }
 
     function mopLinhas(ws) {
         const hs = ws.map(w => w.y1 - w.y0).filter(h => h > 0).sort((a, b) => a - b);
@@ -2003,6 +2014,28 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
                     }
                 }
                 if (obj) break;
+            }
+        }
+        // Em critérios de pontos (ex.: "maior ou igual 60% = 8 pts | 55-59,9% = 6 pts"),
+        // a meta é o maior percentual listado, mesmo quando aparece depois de "Penetração".
+        if (!obj) {
+            for (let i = 0; i < linhas.length; i++) {
+                const ws = linhas[i].ws;
+                if (!ws.some(w => mopSim(w.t, 'penetracao') >= 0.62)) continue;
+                const valores = mopPercentuais(ws);
+                const texto = ws.map(w => w.t).join(' ');
+                const criterio = valores.length > 1 || /maior\s+ou\s+igual|\b(?:pts?|pontos?)\b/i.test(texto);
+                if (!criterio || !valores.length) continue;
+                const v = Math.max.apply(null, valores);
+                const ref = ws.find(w => mopPct(w.t) === v);
+                const xs = ws.map(w => w.x0), xe = ws.map(w => w.x1);
+                obj = {
+                    v: v,
+                    c: ref ? ref.c : Math.max.apply(null, ws.map(w => Number(w.c) || 0)),
+                    x0: Math.min.apply(null, xs), x1: Math.max.apply(null, xe),
+                    yc: linhas[i].yc, idx: i
+                };
+                break;
             }
         }
         if (obj) {
