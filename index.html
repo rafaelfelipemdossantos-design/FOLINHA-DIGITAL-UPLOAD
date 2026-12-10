@@ -2171,14 +2171,33 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
     async function mopLerArquivo(file, aoProgredir) {
         const w = await mopPrepararWorker();
         const im = await mopCarregarImagem(file);
-        await w.setParameters({ tessedit_pageseg_mode: im.lw >= 900 ? '11' : '6', preserve_interword_spaces: '1', user_defined_dpi: '200' });
-        mopLogger = m => { if (m.status === 'recognizing text') aoProgredir(m.progress); };
-        const r = await w.recognize(im.cv, {}, { blocks: true });
-        const ws = [];
-        (r.data.blocks || []).forEach(b => b.paragraphs.forEach(p => p.lines.forEach(l => l.words.forEach(x => {
-            ws.push({ t: x.text, c: Math.round(x.confidence), x0: x.bbox.x0 / im.escala, y0: x.bbox.y0 / im.escala, x1: x.bbox.x1 / im.escala, y1: x.bbox.y1 / im.escala });
-        }))));
-        return mopInterpretar(ws, im.lw);
+        let segundaLeitura = false;
+        mopLogger = m => {
+            if (m.status === 'recognizing text') aoProgredir(segundaLeitura ? 0.9 + m.progress * 0.1 : m.progress * 0.9);
+        };
+        const reconhecer = async modo => {
+            await w.setParameters({ tessedit_pageseg_mode: modo, preserve_interword_spaces: '1', user_defined_dpi: '200' });
+            const r = await w.recognize(im.cv, {}, { blocks: true });
+            const ws = [];
+            (r.data.blocks || []).forEach(b => b.paragraphs.forEach(p => p.lines.forEach(l => l.words.forEach(x => {
+                ws.push({ t: x.text, c: Math.round(x.confidence), x0: x.bbox.x0 / im.escala, y0: x.bbox.y0 / im.escala, x1: x.bbox.x1 / im.escala, y1: x.bbox.y1 / im.escala });
+            }))));
+            return ws;
+        };
+        const modoInicial = im.lw >= 900 ? '11' : '6';
+        const ws = await reconhecer(modoInicial);
+        const resultado = mopInterpretar(ws, im.lw);
+        const temRotuloGilletteMasc = mopLinhas(ws).linhas.some(L => L.ws.map(x => mopNorm(x.t)).join('').includes('gillettemasculina'));
+        if (modoInicial === '11' && !resultado.gondola.gilmasc && temRotuloGilletteMasc) {
+            segundaLeitura = true;
+            const complemento = mopInterpretar(await reconhecer('6'), im.lw);
+            if (complemento.gondola.gilmasc) {
+                resultado.gondola.gilmasc = complemento.gondola.gilmasc;
+                resultado.achou++;
+            }
+        }
+        aoProgredir(1);
+        return resultado;
     }
 
     // Junta o que foi lido em várias imagens (por exemplo, o MOP inteiro + recortes)
