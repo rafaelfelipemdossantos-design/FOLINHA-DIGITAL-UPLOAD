@@ -11,6 +11,19 @@ const parserSource = html.slice(start, end);
 const createParser = new Function(`${parserSource}\nreturn mopInterpretar;`);
 const mopInterpretar = createParser();
 
+const gondolaStart = html.indexOf('    const MOP_GONDOLA = [');
+const gondolaEnd = html.indexOf('    const MOP_CADASTRO = [', gondolaStart);
+const gondolaSource = html.slice(gondolaStart, gondolaEnd);
+const MOP_GONDOLA = new Function(`${gondolaSource}\nreturn MOP_GONDOLA;`)();
+
+const estruturaStart = html.indexOf('    const estrutura = {');
+const estruturaEnd = html.indexOf('    const icones = {', estruturaStart);
+const estrutura = new Function(`${html.slice(estruturaStart, estruturaEnd)}\nreturn estrutura;`)();
+const objetivoStart = html.indexOf('    function mopPerguntaObjetivo(');
+const objetivoEnd = html.indexOf('\n    async function mopAplicar()', objetivoStart);
+const objetivoFnSource = html.slice(objetivoStart, objetivoEnd);
+const mopPerguntaObjetivo = new Function('estrutura', 'ehKbd', `${objetivoFnSource}\nreturn mopPerguntaObjetivo;`)(estrutura, () => false);
+
 function word(t, x, y = 500, c = 97) {
   return { t, x0: x, x1: x + String(t).length * 8, y0: y, y1: y + 12, c };
 }
@@ -60,4 +73,37 @@ const directResult = mopInterpretar([
 ], 1600).objPenetracao;
 assert.equal(directResult?.v, 50, `Esperado 50% na leitura direta; recebido ${JSON.stringify(directResult)}`);
 
-console.log('OK: casos sintético e real escolhem 60% do checkout; meta direta preservada.');
+const gondolaWords = [];
+const gondolaRows = [
+  [['Pampers'], 42], [['Always'], 17], [['Desodorantes', 'masculinos'], 17],
+  [['Desodorantes', 'femininos'], 13], [['Cabelos'], 21],
+  [['Oral-B', 'Escovas'], 45], [['Oral-B', 'Cremes'], 20],
+  [['Gillette', 'Masculina'], 68], [['Gillette', 'Feminina'], 85],
+];
+gondolaRows.forEach(([rotulo, valor], i) => {
+  let x = 1100;
+  rotulo.forEach(t => { gondolaWords.push(word(t, x, 100 + i * 22)); x += t.length * 8 + 4; });
+  gondolaWords.push(word(`${valor}%`, 1310, 100 + i * 22));
+});
+const gondolaResult = mopInterpretar(gondolaWords, 1600).gondola;
+assert.equal(gondolaResult.despmasc?.v, 17, `Esperado 17% em Desodorantes masculinos; recebido ${JSON.stringify(gondolaResult.despmasc)}`);
+assert.equal(gondolaResult.gilmasc?.v, 68, `Esperado 68% em Gillette Masculina; recebido ${JSON.stringify(gondolaResult.gilmasc)}`);
+
+// Desodorantes masculinos e Gillette Masculina coexistem no mesmo MOP,
+// mas Gillette Masculina pertence a outra categoria e não deve substituir a meta nomeada.
+const categoriaMasc = '9 - Old Spice e Gillette';
+const mascDeo = MOP_GONDOLA.find(g => g.id === 'despmasc');
+const gilletteMasc = MOP_GONDOLA.find(g => g.id === 'gilmasc');
+assert.equal(mascDeo.pre, 'DESODORANTES MASCULINOS - ');
+assert.equal(mopPerguntaObjetivo(categoriaMasc, mascDeo.pre)?.q,
+  'QUAL É O OBJETIVO DE GÔNDOLA? (% MOP)');
+assert.equal(mopPerguntaObjetivo(categoriaMasc, mascDeo.pre)?.q,
+  estrutura[categoriaMasc][0].q);
+assert.equal(estrutura[categoriaMasc][0].rotulo,
+  'DESODORANTES MASCULINOS - QUAL É O OBJETIVO DE GÔNDOLA? (% MOP)');
+assert.equal(mopPerguntaObjetivo(gilletteMasc.cat, gilletteMasc.pre)?.q,
+  estrutura['1 - Gillette'][0].q);
+assert.equal(estrutura[categoriaMasc][0].q, 'QUAL É O OBJETIVO DE GÔNDOLA? (% MOP)',
+  'A chave antiga deve continuar para preservar visitas salvas antes da atualização.');
+
+console.log('OK: checkout, leitura direta e objetivos de Desodorantes masculinos (17%) e Gillette Masculina (68%) identificados separadamente.');

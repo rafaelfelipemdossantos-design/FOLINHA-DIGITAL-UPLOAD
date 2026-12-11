@@ -720,7 +720,7 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
             { q: "🏆KBD: 15 FRENTES OU COM 3 BANDEJAS DE SECRET (TODOS OS CANAIS EXCETO DPP E HFS) - NA GÔNDOLA DE DESODORANTES FEMININOS, SECRET ESTÁ EXECUTADO EM UM BLOCO DE PELO MENOS 15 FRENTES OU COM 3 BANDEJAS?", t: "SIM / NÃO" }
         ],
         "9 - Old Spice e Gillette": [
-            { q: "QUAL É O OBJETIVO DE GÔNDOLA? (% MOP)", t: "%" },
+            { q: "QUAL É O OBJETIVO DE GÔNDOLA? (% MOP)", rotulo: "DESODORANTES MASCULINOS - QUAL É O OBJETIVO DE GÔNDOLA? (% MOP)", t: "%" },
             { q: "QUANTO ESTÁ EXECUTADO? (P&G ÷ CATEGORIA)", t: "%" }
         ]
     };
@@ -1016,7 +1016,7 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
     }
 
     function criarLinha(p, valor, idx) {
-        const t = textoPergunta(p.q);
+        const t = textoPergunta(p.rotulo || p.q);
         const tipo = p.t;
         const id = 'campo' + idx;
         const row = document.createElement('div');
@@ -1576,8 +1576,9 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
             const q = p.q;
             const v = dados[q];
             if (!ehKbd(q) && /OBJETIVO/.test(q)) {
-                const i = q.indexOf(' - ');
-                obj = { n: numero(v), prefixo: i > 0 ? q.substring(0, i) : '' };
+                const rotulo = p.rotulo || q;
+                const i = rotulo.indexOf(' - ');
+                obj = { n: numero(v), prefixo: i > 0 ? rotulo.substring(0, i) : '' };
                 return;
             }
             if (obj && /QUANTO ESTÁ EXECUTADO|PENETRAÇÃO ATINGIDA/.test(q)) {
@@ -1714,7 +1715,7 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
         if (cat === '0 - Checkouts') html += mopItensHtml('No checkout (MOP)');
         (estrutura[cat] || []).forEach(p => {
             if (!perguntaVisivel(p, canalAtivo)) return;
-            const t = textoPergunta(p.q);
+            const t = textoPergunta(p.rotulo || p.q);
             const val = formatarValor(p, salvos[p.q]);
             const info = ev[p.q];
             const cmp = baseAnterior ? textoComparativo(p, salvos[p.q], prev[p.q]) : null;
@@ -1878,7 +1879,7 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
     const MOP_GONDOLA = [
         { id: 'pampers',  rot: 'Pampers',               cat: '7 - Pampers',            chave: 'pampers' },
         { id: 'always',   rot: 'Always',                cat: '6 - Absorventes',        chave: 'always' },
-        { id: 'despmasc', rot: 'Desodorantes masculinos', cat: '9 - Old Spice e Gillette', chave: 'desodorantesmasculinos' },
+        { id: 'despmasc', rot: 'Desodorantes masculinos', cat: '9 - Old Spice e Gillette', chave: 'desodorantesmasculinos', pre: 'DESODORANTES MASCULINOS - ' },
         { id: 'despfem',  rot: 'Desodorantes femininos',  cat: '8 - Secret',           chave: 'desodorantesfemininos' },
         { id: 'cabelos',  rot: 'Cabelos',               cat: '4 - Cabelos',            chave: 'cabelos' },
         { id: 'escovas',  rot: 'Oral-B Escovas',        cat: '3 - Oral',  pre: 'ESCOVAS - ', chave: 'oralbescovas' },
@@ -2321,7 +2322,7 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
     }
 
     function mopPerguntaObjetivo(cat, pre) {
-        return (estrutura[cat] || []).find(p => !ehKbd(p.q) && /OBJETIVO/.test(p.q) && (!pre || p.q.indexOf(pre) === 0));
+        return (estrutura[cat] || []).find(p => !ehKbd(p.q) && /OBJETIVO/.test(p.q) && (!pre || String(p.rotulo || p.q).indexOf(pre) === 0));
     }
 
     async function mopAplicar() {
