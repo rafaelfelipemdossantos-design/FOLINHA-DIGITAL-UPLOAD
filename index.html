@@ -2136,6 +2136,20 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
         return R;
     }
 
+    function mopCompletarMetasIncompletas(resultado, complemento) {
+        MOP_GONDOLA.forEach(meta => {
+            if (!resultado.gondola[meta.id] && complemento.gondola[meta.id]) {
+                resultado.gondola[meta.id] = complemento.gondola[meta.id];
+                resultado.achou++;
+            }
+        });
+        return resultado;
+    }
+
+    function mopDeveRelerMetas(modoInicial, resultado) {
+        return modoInicial === '11' && MOP_GONDOLA.some(meta => !resultado.gondola[meta.id]);
+    }
+
     // ===== Importar MOP (a imagem é lida no próprio aparelho) =====
     let mopEstado = { res: null, thumbs: [] };
     let mopWorker = null, mopLogger = null;
@@ -2199,14 +2213,10 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
         const modoInicial = im.lw >= 900 ? '11' : '6';
         const ws = await reconhecer(modoInicial);
         const resultado = mopInterpretar(ws, im.lw);
-        const temRotuloGilletteMasc = mopLinhas(ws).linhas.some(L => L.ws.map(x => mopNorm(x.t)).join('').includes('gillettemasculina'));
-        if (modoInicial === '11' && !resultado.gondola.gilmasc && temRotuloGilletteMasc) {
+        if (mopDeveRelerMetas(modoInicial, resultado)) {
             segundaLeitura = true;
             const complemento = mopInterpretar(await reconhecer('6'), im.lw);
-            if (complemento.gondola.gilmasc) {
-                resultado.gondola.gilmasc = complemento.gondola.gilmasc;
-                resultado.achou++;
-            }
+            mopCompletarMetasIncompletas(resultado, complemento);
         }
         aoProgredir(1);
         return resultado;

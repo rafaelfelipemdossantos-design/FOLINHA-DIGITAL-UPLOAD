@@ -8,8 +8,8 @@ const end = html.indexOf('    // ===== Importar MOP', start);
 assert.ok(start >= 0 && end > start, 'Não foi possível localizar o parser MOP em index.html');
 
 const parserSource = html.slice(start, end);
-const createParser = new Function(`${parserSource}\nreturn mopInterpretar;`);
-const mopInterpretar = createParser();
+const parserFunctions = new Function(`${parserSource}\nreturn { mopInterpretar, mopCompletarMetasIncompletas, mopDeveRelerMetas };`)();
+const { mopInterpretar, mopCompletarMetasIncompletas, mopDeveRelerMetas } = parserFunctions;
 
 const gondolaStart = html.indexOf('    const MOP_GONDOLA = [');
 const gondolaEnd = html.indexOf('    const MOP_CADASTRO = [', gondolaStart);
@@ -88,6 +88,43 @@ gondolaRows.forEach(([rotulo, valor], i) => {
 const gondolaResult = mopInterpretar(gondolaWords, 1600).gondola;
 assert.equal(gondolaResult.despmasc?.v, 17, `Esperado 17% em Desodorantes masculinos; recebido ${JSON.stringify(gondolaResult.despmasc)}`);
 assert.equal(gondolaResult.gilmasc?.v, 68, `Esperado 68% em Gillette Masculina; recebido ${JSON.stringify(gondolaResult.gilmasc)}`);
+
+// No MOP Rossinewmop, a primeira passada reconheceu o rótulo mas omitiu 8%; PSM 6 recupera o valor.
+const fallbackRows = [
+  [['Pampers'], 35], [['Always'], 20], [['Desodorantes', 'masculinos'], 8],
+  [['Desodorantes', 'femininos'], 4], [['Cabelos'], 18], [['Oral-B', 'Escovas'], 28],
+  [['Oral-B', 'Cremes'], 14], [['Gillette', 'Masculina'], 85],
+  [['Gillette', 'Feminina'], 85], [['Downy'], 35],
+];
+const primeiraLeitura = [], segundaLeitura = [];
+fallbackRows.forEach(([rotulo, valor], i) => {
+  let x = 1100;
+  rotulo.forEach(t => {
+    primeiraLeitura.push(word(t, x, 100 + i * 22));
+    segundaLeitura.push(word(t, x, 100 + i * 22));
+    x += t.length * 8 + 4;
+  });
+  if (i !== 2) primeiraLeitura.push(word(`${valor}%`, 1310, 100 + i * 22));
+  segundaLeitura.push(word(`${valor}%`, 1310, 100 + i * 22));
+});
+const resultadoPrimeiraLeitura = mopInterpretar(primeiraLeitura, 1600);
+const resultadoSegundaLeitura = mopInterpretar(segundaLeitura, 1600);
+assert.equal(resultadoPrimeiraLeitura.gondola.despmasc, undefined,
+  'A regressão deve reproduzir a ausência de 8% na primeira passada OCR.');
+assert.equal(mopDeveRelerMetas('11', resultadoPrimeiraLeitura), true,
+  'A ausência de qualquer meta deve acionar a segunda leitura em imagens grandes.');
+assert.equal(mopDeveRelerMetas('6', resultadoPrimeiraLeitura), false,
+  'A segunda leitura não deve ser repetida quando o modo inicial já era PSM 6.');
+resultadoSegundaLeitura.gondola.always.v = 99;
+mopCompletarMetasIncompletas(resultadoPrimeiraLeitura, resultadoSegundaLeitura);
+assert.equal(resultadoPrimeiraLeitura.gondola.despmasc?.v, 8,
+  'O fallback deve recuperar o 8% de Desodorantes masculinos.');
+assert.equal(resultadoPrimeiraLeitura.gondola.always?.v, 20,
+  'O fallback não deve substituir valores já reconhecidos na primeira passada.');
+assert.equal(resultadoPrimeiraLeitura.achou, 10,
+  'A contagem deve incluir o objetivo recuperado pelo fallback.');
+assert.equal(mopDeveRelerMetas('11', resultadoPrimeiraLeitura), false,
+  'Não deve haver nova leitura quando todas as metas foram completadas.');
 
 // Desodorantes masculinos e Gillette Masculina coexistem no mesmo MOP,
 // mas Gillette Masculina pertence a outra categoria e não deve substituir a meta nomeada.
