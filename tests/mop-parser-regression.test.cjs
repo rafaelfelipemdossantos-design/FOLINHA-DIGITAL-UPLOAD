@@ -8,8 +8,8 @@ const end = html.indexOf('    // ===== Importar MOP', start);
 assert.ok(start >= 0 && end > start, 'Não foi possível localizar o parser MOP em index.html');
 
 const parserSource = html.slice(start, end);
-const parserFunctions = new Function(`${parserSource}\nreturn { mopInterpretar, mopCompletarMetasIncompletas, mopDeveRelerMetas };`)();
-const { mopInterpretar, mopCompletarMetasIncompletas, mopDeveRelerMetas } = parserFunctions;
+const parserFunctions = new Function(`${parserSource}\nreturn { mopInterpretar, mopCompletarMetasIncompletas, mopDeveRelerMetas, mopCheckoutRecorteInfo, mopCheckoutRecorteValor };`)();
+const { mopInterpretar, mopCompletarMetasIncompletas, mopDeveRelerMetas, mopCheckoutRecorteInfo, mopCheckoutRecorteValor } = parserFunctions;
 
 const gondolaStart = html.indexOf('    const MOP_GONDOLA = [');
 const gondolaEnd = html.indexOf('    const MOP_CADASTRO = [', gondolaStart);
@@ -72,6 +72,18 @@ const directResult = mopInterpretar([
   word('85%', 1340),
 ], 1600).objPenetracao;
 assert.equal(directResult?.v, 50, `Esperado 50% na leitura direta; recebido ${JSON.stringify(directResult)}`);
+
+// Neste MOP real, a leitura completa confunde o 7 com "y"; o recorte deve localizar a célula e aceitar a leitura isolada confiável.
+const checkoutWords = [word('Nº', 7, 505), word('Checkouts', 49, 505), word('y', 482, 505, 0)];
+const checkoutRecorte = mopCheckoutRecorteInfo(checkoutWords, 1600);
+assert.equal(checkoutRecorte?.x0, 482, 'O recorte deve localizar o bloco numérico à direita do rótulo Nº Checkouts.');
+assert.equal(checkoutRecorte?.y0, 505, 'O recorte deve seguir a linha do rótulo Nº Checkouts.');
+assert.equal(mopCheckoutRecorteValor('7\n', 96.9)?.v, 7,
+  'A leitura isolada confiável deve recuperar Nº Checkouts = 7.');
+assert.equal(mopCheckoutRecorteValor('27\n', 96)?.v, 27,
+  'A leitura isolada deve preservar valores com mais de um dígito.');
+assert.equal(mopCheckoutRecorteValor('5\n', 35.8), null,
+  'Uma leitura isolada de baixa confiança não deve substituir o valor do cadastro.');
 
 const gondolaWords = [];
 const gondolaRows = [
@@ -143,4 +155,4 @@ assert.equal(mopPerguntaObjetivo(gilletteMasc.cat, gilletteMasc.pre)?.q,
 assert.equal(estrutura[categoriaMasc][0].q, 'QUAL É O OBJETIVO DE GÔNDOLA? (% MOP)',
   'A chave antiga deve continuar para preservar visitas salvas antes da atualização.');
 
-console.log('OK: checkout, leitura direta e objetivos de Desodorantes masculinos (17%) e Gillette Masculina (68%) identificados separadamente.');
+console.log('OK: Nº Checkouts (7), checkout, leitura direta e metas de Desodorantes masculinos (17%) e Gillette Masculina (68%).');
