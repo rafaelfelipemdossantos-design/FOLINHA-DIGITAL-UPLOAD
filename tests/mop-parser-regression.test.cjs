@@ -88,6 +88,28 @@ assert.equal(mopLerObjetivoPenetracao('presenca no papa fila ou paredao'),
 assert.equal(mopLerObjetivoPenetracao('PRESENÇA NO PAPA-FILA'), null,
   'A presença parcial do rótulo não deve ser aplicada como objetivo especial.');
 
+// No MOP HB, a frase de presença divide a linha com Cadastro e Gôndola;
+// a caixa da frase, e não a linha inteira, deve ancorar os seis itens acima.
+const presencaCheckoutColunas = [
+  word('Checkout', 760, 30), word('HB', 840, 30), word('Gôndola', 1180, 30),
+  word('Nº', 7, 259), word('Checkouts', 49, 259), word('21', 242, 259),
+  word('Gillette', 1118, 259), word('Feminina', 1170, 259), word('85%', 1346, 259),
+  word('Setor', 3, 278), word('Promotor', 60, 278), word('SPC374', 242, 278),
+  word('PRESENÇA', 760, 278), word('NO', 838, 278), word('PAPA-FILA', 860, 278),
+  word('OU', 940, 278), word('PAREDÃO', 964, 278), word('Downy', 1118, 278), word('17%', 1347, 278),
+  word('-', 920, 236),
+];
+[
+  [['APARELHO', 'MACH', '3'], 100], [['CARGA', 'MACH', '3'], 122], [['VENUS'], 144],
+  [['PRESTO3', 'MASC'], 166], [['ESCOVAS'], 188], [['AMPOLAS', 'OU', 'ÓLEO'], 210],
+].forEach(([tokens, y]) => {
+  let x = 760;
+  tokens.forEach(t => { presencaCheckoutColunas.push(word(t, x, y)); x += String(t).length * 8 + 4; });
+});
+assert.deepEqual(mopInterpretar(presencaCheckoutColunas, 1600).checkoutItens,
+  ['APARELHO MACH 3', 'CARGA MACH 3', 'VENUS', 'PRESTO3 MASC', 'ESCOVAS', 'AMPOLAS OU ÓLEO'],
+  'O parser deve recuperar os seis itens mesmo quando outras colunas compartilham a linha do objetivo textual.');
+
 const campoPctStart = html.indexOf('    function mopCampoPct(');
 const campoPctEnd = html.indexOf('\n    function mopRevisao()', campoPctStart);
 assert.ok(campoPctStart >= 0 && campoPctEnd > campoPctStart, 'Não foi possível localizar o campo da prévia MOP.');

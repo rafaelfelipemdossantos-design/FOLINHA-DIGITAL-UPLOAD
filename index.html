@@ -2120,12 +2120,19 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
         if (!obj) {
             for (let i = 0; i < linhas.length; i++) {
                 const L = linhas[i];
-                const texto = L.ws.map(w => w.t).join(' ');
-                if (!mopLerObjetivoPenetracao(texto)) continue;
-                const x0 = Math.min.apply(null, L.ws.map(w => w.x0));
-                const x1 = Math.max.apply(null, L.ws.map(w => w.x1));
+                const inicio = L.ws.findIndex(w => mopNorm(w.t).includes('presenca'));
+                if (inicio < 0) continue;
+                let fim = -1;
+                for (let j = inicio; j < L.ws.length; j++) {
+                    const texto = L.ws.slice(inicio, j + 1).map(w => w.t).join(' ');
+                    if (mopLerObjetivoPenetracao(texto)) { fim = j; break; }
+                }
+                if (fim < 0) continue;
+                const trecho = L.ws.slice(inicio, fim + 1);
+                const x0 = Math.min.apply(null, trecho.map(w => w.x0));
+                const x1 = Math.max.apply(null, trecho.map(w => w.x1));
                 if (limiteCheckoutX != null && (x0 + x1) / 2 >= limiteCheckoutX) continue;
-                const confs = L.ws.map(w => w.c == null ? 100 : Number(w.c) || 0);
+                const confs = trecho.map(w => w.c == null ? 100 : Number(w.c) || 0);
                 obj = {
                     v: MOP_PRESENCA_CHECKOUT,
                     c: Math.min.apply(null, confs),
@@ -2603,7 +2610,7 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
     // Registro do Service Worker para funcionamento como PWA (offline + instalável)
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-            navigator.serviceWorker.register('service-worker.js?build=v8-2026-12', { updateViaCache: 'none' })
+            navigator.serviceWorker.register('service-worker.js?build=v9-2026-12', { updateViaCache: 'none' })
               .then(reg => reg.update())
               .catch(err => {
                 console.log('Falha ao registrar o Service Worker:', err);
