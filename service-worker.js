@@ -1,6 +1,6 @@
 // Coleta de Dados P&G — funciona offline e se atualiza sozinho.
 // A cada nova versão do app, troque o número em VERSAO (ex.: v3, v4...).
-const VERSAO = 'v6-2026-12';
+const VERSAO = 'v7-2026-12';
 const CACHE = 'folhinha-' + VERSAO;
 const ARQUIVOS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 

@@ -8,8 +8,8 @@ const end = html.indexOf('    // ===== Importar MOP', start);
 assert.ok(start >= 0 && end > start, 'Não foi possível localizar o parser MOP em index.html');
 
 const parserSource = html.slice(start, end);
-const parserFunctions = new Function(`${parserSource}\nreturn { mopInterpretar, mopCompletarMetasIncompletas, mopDeveRelerMetas, mopCheckoutRecorteInfo, mopCheckoutRecorteValor, mopParametrosReconhecimento };`)();
-const { mopInterpretar, mopCompletarMetasIncompletas, mopDeveRelerMetas, mopCheckoutRecorteInfo, mopCheckoutRecorteValor, mopParametrosReconhecimento } = parserFunctions;
+const parserFunctions = new Function(`${parserSource}\nreturn { mopInterpretar, mopCompletarMetasIncompletas, mopDeveRelerMetas, mopCheckoutRecorteInfo, mopCheckoutRecorteValor, mopParametrosReconhecimento, mopLerObjetivoPenetracao };`)();
+const { mopInterpretar, mopCompletarMetasIncompletas, mopDeveRelerMetas, mopCheckoutRecorteInfo, mopCheckoutRecorteValor, mopParametrosReconhecimento, mopLerObjetivoPenetracao } = parserFunctions;
 
 const gondolaStart = html.indexOf('    const MOP_GONDOLA = [');
 const gondolaEnd = html.indexOf('    const MOP_CADASTRO = [', gondolaStart);
@@ -72,6 +72,32 @@ const directResult = mopInterpretar([
   word('85%', 1340),
 ], 1600).objPenetracao;
 assert.equal(directResult?.v, 50, `Esperado 50% na leitura direta; recebido ${JSON.stringify(directResult)}`);
+
+// Quando não há percentual, a legenda especial do MOP deve ocupar o objetivo de checkout.
+const presencaWords = [
+  word('Checkout', 760, 30), word('HB', 840, 30),
+  word('APARELHO', 760, 220), word('MACH', 842, 220), word('3', 890, 220),
+  word('PRESENÇA', 760, 280), word('NO', 838, 280), word('PAPA-FILA', 860, 280),
+  word('OU', 940, 280), word('PAREDÃO', 964, 280),
+];
+const presencaResult = mopInterpretar(presencaWords, 1600).objPenetracao;
+assert.equal(presencaResult?.v, 'PRESENÇA NO PAPA-FILA OU PAREDÃO',
+  `Esperado objetivo textual de presença; recebido ${JSON.stringify(presencaResult)}`);
+assert.equal(mopLerObjetivoPenetracao('presenca no papa fila ou paredao'),
+  'PRESENÇA NO PAPA-FILA OU PAREDÃO', 'O reconhecimento deve tolerar ausência de acentos e hífen no OCR.');
+assert.equal(mopLerObjetivoPenetracao('PRESENÇA NO PAPA-FILA'), null,
+  'A presença parcial do rótulo não deve ser aplicada como objetivo especial.');
+
+const campoPctStart = html.indexOf('    function mopCampoPct(');
+const campoPctEnd = html.indexOf('\n    function mopRevisao()', campoPctStart);
+assert.ok(campoPctStart >= 0 && campoPctEnd > campoPctStart, 'Não foi possível localizar o campo da prévia MOP.');
+const mopCampoPct = new Function('mopLerObjetivoPenetracao', 'escHtml',
+  `${html.slice(campoPctStart, campoPctEnd)}\nreturn mopCampoPct;`)(mopLerObjetivoPenetracao, String);
+const campoPresenca = mopCampoPct('pen', 'PRESENÇA NO PAPA-FILA OU PAREDÃO', false, '');
+assert.match(campoPresenca, /inputmode="text"/, 'A prévia deve permitir texto no objetivo especial.');
+assert.match(campoPresenca, /PRESENÇA NO PAPA-FILA OU PAREDÃO/, 'A prévia deve exibir a frase reconhecida.');
+assert.match(mopCampoPct('pen', 40, false, ''), /inputmode="decimal"/,
+  'Objetivos numéricos devem continuar usando a entrada decimal.');
 
 // Neste MOP real, a leitura completa confunde o 7 com "y"; o recorte deve localizar a célula e aceitar a leitura isolada confiável.
 const checkoutWords = [word('Nº', 7, 505), word('Checkouts', 49, 505), word('y', 482, 505, 0)];
@@ -162,4 +188,4 @@ assert.equal(mopPerguntaObjetivo(gilletteMasc.cat, gilletteMasc.pre)?.q,
 assert.equal(estrutura[categoriaMasc][0].q, 'QUAL É O OBJETIVO DE GÔNDOLA? (% MOP)',
   'A chave antiga deve continuar para preservar visitas salvas antes da atualização.');
 
-console.log('OK: Nº Checkouts (7), checkout, leitura direta e metas de Desodorantes masculinos (17%) e Gillette Masculina (68%).');
+console.log('OK: Nº Checkouts (7), penetração numérica/textual, e metas de Desodorantes masculinos (17%) e Gillette Masculina (68%).');

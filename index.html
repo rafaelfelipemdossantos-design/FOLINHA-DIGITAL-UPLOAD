@@ -347,6 +347,7 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
 .mop-lbl .mop-in{margin-top:5px}
 .mop-in.duvida{border-color:#e0a21a;background:var(--warn-bg)}
 .mop-in.vazio{border-style:dashed}
+.mop-in.texto{font-size:14px;text-align:left}
 .w-btn.wide{grid-column:1/-1;flex-direction:row;align-items:center;gap:13px;background:var(--blue);border-color:var(--blue);color:#fff}
 .w-btn.wide .w-i{background:rgba(255,255,255,.18);color:#fff}
 .w-btn.wide small{color:rgba(255,255,255,.85)}
@@ -1038,7 +1039,11 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
         const ctl = row.querySelector('.q-ctl');
         let input;
 
-        if (tipo === 'SIM / NÃO') {
+        if (tipo === '%' && p.q === MOP_OBJETIVO_PENETRACAO_Q && mopLerObjetivoPenetracao(valor)) {
+            ctl.innerHTML = '<div class="input-container"><input id="' + id + '" class="campo-input" type="text" inputmode="text" placeholder="Digite aqui" style="font-size:14px;text-align:left"></div>';
+            input = ctl.querySelector('input');
+            input.value = valor;
+        } else if (tipo === 'SIM / NÃO') {
             ctl.innerHTML = '<div class="seg" role="radiogroup" aria-labelledby="' + id + '-l">' +
                 '<button type="button" class="seg-btn sim" role="radio" data-v="SIM">' + ic('check', 20) + 'SIM</button>' +
                 '<button type="button" class="seg-btn nao" role="radio" data-v="NÃO">' + ic('x', 20) + 'NÃO</button></div>' +
@@ -1893,9 +1898,15 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
         ['canal', 'canalplataforma'], ['frequencia', 'frequenciadeleitura'], ['atendimento', 'tipoatendimento'],
         ['nCheckouts', 'ncheckouts'], ['setor', 'setorpromotor'], ['time', 'time'], ['agencia', 'agenciapromotor']
     ];
+    const MOP_OBJETIVO_PENETRACAO_Q = 'QUAL É O OBJETIVO DE PENETRAÇÃO DO CHECKOUT? (% MOP)';
+    const MOP_PRESENCA_CHECKOUT = 'PRESENÇA NO PAPA-FILA OU PAREDÃO';
 
     function mopNorm(s) {
         return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9%]/g, '');
+    }
+    function mopLerObjetivoPenetracao(texto) {
+        const n = mopNorm(texto);
+        return n.includes('presenca') && n.includes('papafila') && n.includes('paredao') ? MOP_PRESENCA_CHECKOUT : null;
     }
     function mopLev(a, b) {
         if (a === b) return 0;
@@ -2102,6 +2113,23 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
                     c: ref ? ref.c : Math.max.apply(null, wsCheckout.map(w => Number(w.c) || 0)),
                     x0: Math.min.apply(null, xs), x1: Math.max.apply(null, xe),
                     yc: linhas[i].yc, idx: i
+                };
+                break;
+            }
+        }
+        if (!obj) {
+            for (let i = 0; i < linhas.length; i++) {
+                const L = linhas[i];
+                const texto = L.ws.map(w => w.t).join(' ');
+                if (!mopLerObjetivoPenetracao(texto)) continue;
+                const x0 = Math.min.apply(null, L.ws.map(w => w.x0));
+                const x1 = Math.max.apply(null, L.ws.map(w => w.x1));
+                if (limiteCheckoutX != null && (x0 + x1) / 2 >= limiteCheckoutX) continue;
+                const confs = L.ws.map(w => w.c == null ? 100 : Number(w.c) || 0);
+                obj = {
+                    v: MOP_PRESENCA_CHECKOUT,
+                    c: Math.min.apply(null, confs),
+                    x0: x0, x1: x1, yc: L.yc, idx: i
                 };
                 break;
             }
@@ -2351,7 +2379,8 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
 
     function mopCampoPct(id, valor, duvida, extra) {
         const v = valor == null ? '' : String(valor).replace('.', ',');
-        return '<input class="mop-in' + (duvida ? ' duvida' : '') + (v === '' ? ' vazio' : '') + '" data-mop="' + id + '" type="text" inputmode="decimal" placeholder="—" value="' + escHtml(v) + '"' + (extra || '') + '>';
+        const textual = id === 'pen' && !!mopLerObjetivoPenetracao(v);
+        return '<input class="mop-in' + (duvida ? ' duvida' : '') + (v === '' ? ' vazio' : '') + (textual ? ' texto' : '') + '" data-mop="' + id + '" type="text" inputmode="' + (textual ? 'text' : 'decimal') + '" placeholder="—" value="' + escHtml(v) + '"' + (extra || '') + '>';
     }
 
     function mopRevisao() {
@@ -2397,7 +2426,16 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
 
     async function mopAplicar() {
         const el = k => document.querySelector('#mopCorpo [data-mop="' + k + '"]');
-        const lerPct = k => { const t = String(el(k).value || '').trim(); if (t === '') return ''; const n = numero(t.replace('%', '')); return n == null ? null : n; };
+        const lerPct = k => {
+            const t = String(el(k).value || '').trim();
+            if (t === '') return '';
+            if (k === 'pen') {
+                const texto = mopLerObjetivoPenetracao(t);
+                if (texto) return texto;
+            }
+            const n = numero(t.replace('%', ''));
+            return n == null ? null : n;
+        };
         const valores = {};
         let erro = '';
         ['pen'].concat(MOP_GONDOLA.map(g => 'g_' + g.id)).forEach(k => {
