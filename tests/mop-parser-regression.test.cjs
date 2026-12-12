@@ -8,8 +8,8 @@ const end = html.indexOf('    // ===== Importar MOP', start);
 assert.ok(start >= 0 && end > start, 'Não foi possível localizar o parser MOP em index.html');
 
 const parserSource = html.slice(start, end);
-const parserFunctions = new Function(`${parserSource}\nreturn { mopInterpretar, mopCompletarMetasIncompletas, mopDeveRelerMetas, mopCheckoutRecorteInfo, mopCheckoutRecorteValor };`)();
-const { mopInterpretar, mopCompletarMetasIncompletas, mopDeveRelerMetas, mopCheckoutRecorteInfo, mopCheckoutRecorteValor } = parserFunctions;
+const parserFunctions = new Function(`${parserSource}\nreturn { mopInterpretar, mopCompletarMetasIncompletas, mopDeveRelerMetas, mopCheckoutRecorteInfo, mopCheckoutRecorteValor, mopParametrosReconhecimento };`)();
+const { mopInterpretar, mopCompletarMetasIncompletas, mopDeveRelerMetas, mopCheckoutRecorteInfo, mopCheckoutRecorteValor, mopParametrosReconhecimento } = parserFunctions;
 
 const gondolaStart = html.indexOf('    const MOP_GONDOLA = [');
 const gondolaEnd = html.indexOf('    const MOP_CADASTRO = [', gondolaStart);
@@ -78,6 +78,13 @@ const checkoutWords = [word('Nº', 7, 505), word('Checkouts', 49, 505), word('y'
 const checkoutRecorte = mopCheckoutRecorteInfo(checkoutWords, 1600);
 assert.equal(checkoutRecorte?.x0, 482, 'O recorte deve localizar o bloco numérico à direita do rótulo Nº Checkouts.');
 assert.equal(checkoutRecorte?.y0, 505, 'O recorte deve seguir a linha do rótulo Nº Checkouts.');
+// A leitura recortada deixa o worker com whitelist numérica; a próxima imagem deve voltar a aceitar texto.
+assert.deepEqual(mopParametrosReconhecimento('11'), {
+  tessedit_pageseg_mode: '11', preserve_interword_spaces: '1', user_defined_dpi: '200', tessedit_char_whitelist: '',
+}, 'Cada nova leitura PSM 11 deve limpar a whitelist numérica persistente do worker.');
+assert.deepEqual(mopParametrosReconhecimento('6'), {
+  tessedit_pageseg_mode: '6', preserve_interword_spaces: '1', user_defined_dpi: '200', tessedit_char_whitelist: '',
+}, 'A leitura complementar PSM 6 também deve aceitar texto após a releitura numérica.');
 assert.equal(mopCheckoutRecorteValor('7\n', 96.9)?.v, 7,
   'A leitura isolada confiável deve recuperar Nº Checkouts = 7.');
 assert.equal(mopCheckoutRecorteValor('27\n', 96)?.v, 27,

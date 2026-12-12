@@ -1991,6 +1991,14 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
         const c = Number(confianca) || 0;
         return Number.isInteger(v) && v >= 0 && v <= 999 && c >= 85 ? { v: v, c: c } : null;
     }
+    function mopParametrosReconhecimento(modo) {
+        return {
+            tessedit_pageseg_mode: String(modo),
+            preserve_interword_spaces: '1',
+            user_defined_dpi: '200',
+            tessedit_char_whitelist: ''
+        };
+    }
     async function mopLerCheckoutRecortado(worker, im, words) {
         const a = mopCheckoutRecorteInfo(words, im.lw);
         if (!a) return null;
@@ -2250,7 +2258,7 @@ textarea.mop-txt{resize:vertical;line-height:1.4}
             if (m.status === 'recognizing text') aoProgredir(segundaLeitura ? 0.9 + m.progress * 0.1 : m.progress * 0.9);
         };
         const reconhecer = async modo => {
-            await w.setParameters({ tessedit_pageseg_mode: modo, preserve_interword_spaces: '1', user_defined_dpi: '200' });
+            await w.setParameters(mopParametrosReconhecimento(modo));
             const r = await w.recognize(im.cv, {}, { blocks: true });
             const ws = [];
             (r.data.blocks || []).forEach(b => b.paragraphs.forEach(p => p.lines.forEach(l => l.words.forEach(x => {
